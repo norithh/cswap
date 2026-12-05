@@ -1,0 +1,58 @@
+const b64 = (u8) => {
+  let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+async function encryptText(text, password) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const iterations = 600000;
+  const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(text)));
+  return { app: "cswap", format: 1, encrypted: true, kdf: "PBKDF2-SHA256", iterations, cipher: "AES-256-GCM", salt: b64(salt), iv: b64(iv), data: b64(data) };
+}
+export async function exportAll(password, id = null, copy = false) {
+  let data: any = await chrome.storage.local.get(null);
+  let name = "export";
+  if (id) {
+    const st = data["cas:state"];
+    if (!st?.accounts?.[id]) throw new Error("No such account");
+    name = `account-${String(st.accounts[id].label ?? "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || id.slice(0, 8)}`;
+    data = { "cas:state": { ...st, accounts: { [id]: st.accounts[id] }, order: [id], activeId: null, resourceMap: {} } };
+  }
+  const payload = { app: "cswap", format: 1, exportedAt: new Date().toISOString(), data };
+  const out = password ? await encryptText(JSON.stringify(payload), password) : payload;
+  const text = JSON.stringify(out, null, 2);
+  if (copy) return navigator.clipboard.writeText(text);
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `cswap-${name}-${new Date().toISOString().slice(0, 10)}${password ? "-encrypted" : ""}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1e4);
+}
+
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decryptText(file, password) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: unb64(file.salt), iterations: file.iterations, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const data = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(file.iv) }, key, unb64(file.data));
+  return new TextDecoder().decode(data);
+}
+export async function importAll(file, password) {
+  const payload = file.encrypted ? JSON.parse(await decryptText(file, password)) : file;
+  const incoming = payload.app === "cswap" ? payload.data?.["cas:state"] : null;
+  if (!incoming?.accounts) throw new Error("Not an export file");
+  const state = (await chrome.storage.local.get("cas:state"))["cas:state"] ?? { ...incoming, accounts: {}, order: [], activeId: null, resourceMap: {} };
+  for (const id of incoming.order) {
+    if (state.accounts[id] || !incoming.accounts[id]) continue;
+    state.accounts[id] = incoming.accounts[id];
+    state.order.push(id);
+  }
+  const settings = ["cswap:notes", "cas:mcp", "cas:mcpName", "cas:prompt"];
+  const local = await chrome.storage.local.get(settings);
+  const missing = settings.filter((k) => !(k === "cswap:notes" ? (local[k] as any)?.text : local[k]) && payload.data[k]);
+  await chrome.storage.local.set({ "cas:state": state, ...Object.fromEntries(missing.map((k) => [k, payload.data[k]])) });
+}

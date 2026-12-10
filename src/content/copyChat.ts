@@ -4,6 +4,31 @@ import { mcpPrompt } from "./mcpPrompt";
 import { promptAsk } from "./promptAsk";
 const CSS = ".cc{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:8px 14px;border-radius:8px;background:#232428;color:#ece8df;border:1px solid rgba(236,232,223,.16);font:13px system-ui,sans-serif}";
 
+function fence(s) {
+  const longest = Math.max(2, ...(s.match(/`+/g) ?? []).map((r) => r.length));
+  const bar = "`".repeat(longest + 1);
+  return `${bar}\n${s}\n${bar}`;
+}
+
+function asText(v) {
+  if (typeof v === "string") return v;
+  if (v === undefined || v === null) return "";
+  if (Array.isArray(v)) return v.map((x) => (x?.type === "text" && typeof x.text === "string" ? x.text : JSON.stringify(x, null, 2))).join("\n");
+  return JSON.stringify(v, null, 2);
+}
+
+function blockText(b) {
+  if (b.type === "text") return b.text;
+  if (b.type === "tool_use") return `**Tool call: ${b.name ?? "unknown"}**\n${fence(asText(b.input))}`;
+  if (b.type === "tool_result") return `**Tool result${b.name ? `: ${b.name}` : ""}${b.is_error ? " (error)" : ""}**\n${fence(asText(b.content))}`;
+  return "";
+}
+
+function draftText() {
+  const box: any = document.querySelector('div[contenteditable="true"]');
+  return String(box?.innerText ?? "").trim();
+}
+
 async function chatText() {
   const id = location.pathname.match(/\/chat\/([0-9a-f-]{36})/)?.[1];
   if (!id) return null;
@@ -16,12 +41,14 @@ async function chatText() {
   for (let m = byId.get(c.current_leaf_message_uuid); m; m = byId.get(m.parent_message_uuid)) branch.unshift(m);
   const msgs = branch.length ? branch : [...c.chat_messages].sort((a, b) => a.index - b.index);
   const parts = msgs.map((m) => {
-    const body = m.content ? m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n\n") : m.text || "";
+    const body = m.content ? m.content.map(blockText).filter(Boolean).join("\n\n") : m.text || "";
     const files = (m.attachments ?? []).map((a) => `[${a.file_name}]\n${a.extracted_content ?? ""}`);
     const text = [body, ...files].filter(Boolean).join("\n\n");
     return text && `## ${m.sender === "human" ? "Human" : "Assistant"}\n${text}`;
   }).filter(Boolean);
-  return `# ${c.name}\n\n${parts.join("\n\n")}\n`;
+  const draft = draftText();
+  const tail = draft ? `\n## Draft (unsent)\n${draft}\n` : "";
+  return `# ${c.name}\n\n${parts.join("\n\n")}\n${tail}`;
 }
 
 async function writeClipboard(text) {

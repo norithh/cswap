@@ -20,7 +20,7 @@ export async function exportAll(password, id = null, copy = false) {
     const st = data["cas:state"];
     if (!st?.accounts?.[id]) throw new Error("No such account");
     name = `account-${String(st.accounts[id].label ?? "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || id.slice(0, 8)}`;
-    data = { "cas:state": { ...st, accounts: { [id]: st.accounts[id] }, order: [id], activeId: null, resourceMap: {} } };
+    data = { "cas:state": { ...st, accounts: { [id]: st.accounts[id] }, order: [id], activeId: null, resourceMap: {} }, "cas:usage": data["cas:usage"]?.[id] ? { [id]: data["cas:usage"][id] } : {} };
   }
   const payload = { app: "cswap", format: 1, exportedAt: new Date().toISOString(), data };
   const out = password ? await encryptText(JSON.stringify(payload), password) : payload;
@@ -45,14 +45,23 @@ export async function importAll(file, password) {
   const payload = file.encrypted ? JSON.parse(await decryptText(file, password)) : file;
   const incoming = payload.app === "cswap" ? payload.data?.["cas:state"] : null;
   if (!incoming?.accounts) throw new Error("Not an export file");
-  const state = (await chrome.storage.local.get("cas:state"))["cas:state"] ?? { ...incoming, accounts: {}, order: [], activeId: null, resourceMap: {} };
+  const stored: any = await chrome.storage.local.get(["cas:state", "cas:usage"]);
+  const state = stored["cas:state"] ?? { ...incoming, accounts: {}, order: [], activeId: null, resourceMap: {} };
   for (const id of incoming.order) {
-    if (state.accounts[id] || !incoming.accounts[id]) continue;
-    state.accounts[id] = incoming.accounts[id];
-    state.order.push(id);
+    const next = incoming.accounts[id], mine = state.accounts[id];
+    if (!next) continue;
+    if (!mine) state.order.push(id);
+    // the active account's live cookies are in the browser, so its stored copy wins
+    else if (id === state.activeId || !(next.savedAt > mine.savedAt)) continue;
+    state.accounts[id] = next;
+  }
+  state.prefs = incoming.prefs ?? state.prefs;
+  const usage = { ...stored["cas:usage"] };
+  for (const [id, snap] of Object.entries<any>(payload.data["cas:usage"] ?? {})) {
+    if (state.accounts[id] && !(usage[id]?.fetchedAt >= snap.fetchedAt)) usage[id] = snap;
   }
   const settings = ["cswap:notes", "cas:mcp", "cas:mcpName", "cas:prompt"];
   const local = await chrome.storage.local.get(settings);
   const missing = settings.filter((k) => !(k === "cswap:notes" ? (local[k] as any)?.text : local[k]) && payload.data[k]);
-  await chrome.storage.local.set({ "cas:state": state, ...Object.fromEntries(missing.map((k) => [k, payload.data[k]])) });
+  await chrome.storage.local.set({ "cas:state": state, "cas:usage": usage, ...Object.fromEntries(missing.map((k) => [k, payload.data[k]])) });
 }

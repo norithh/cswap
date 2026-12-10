@@ -3,7 +3,7 @@
   "manifest_version": 3,
   "name": "Cswap",
   "short_name": "Cswap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Switch between Claude accounts.",
   "minimum_chrome_version": "120",
   "permissions": [

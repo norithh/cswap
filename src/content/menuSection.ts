@@ -122,6 +122,7 @@ export function createMenuSection(doc, send) {
       }
       line(a.label, "flex:0 1 auto;min-width:0;font-size:14px;line-height:20px;font-weight:500;");
       if (a.plan) line(a.plan, "flex:none;font-size:12px;line-height:16px;opacity:.6;");
+      if (!active && a.id === state.previousId) line("Previous", "flex:none;font-size:12px;line-height:16px;color:#5b9dd9;");
       if (signedOut) line("Signed out \u00B7 click to sign in", `flex:none;font-size:12px;line-height:16px;${bad}`);
       else if (left) line(`Limit \u00B7 ${left}`, `flex:none;font-size:12px;line-height:16px;${bad}`);
       if (mail) col.append(mail);

@@ -121,7 +121,9 @@ export var AccountStore = class {
   }
   async setActive(id) {
     await this.update((s) => {
-      s.activeId = id !== null && s.accounts[id] ? id : null;
+      const next = id !== null && s.accounts[id] ? id : null;
+      if (s.activeId && s.activeId !== next) s.previousId = s.activeId;
+      s.activeId = next;
     });
   }
   async setStatus(id, status) {

@@ -41,6 +41,7 @@ export async function buildUiState(deps) {
   return {
     accounts,
     activeId: s.activeId,
+    previousId: s.previousId,
     prefs: s.prefs,
     switchingTo: deps.switcher.switchingTo,
     lastSwitch: deps.lastSwitch(),

@@ -27,15 +27,15 @@ export function hasLiveSession(cookies, nowMs) {
 export function selectedOrg(cookies) {
   return cookies.find((c) => c.name === ORG_COOKIE && c.value !== "")?.value ?? null;
 }
-async function claudeCookies() {
-  const all = await chrome.cookies.getAll({ domain: CLAUDE_HOST });
+async function siteCookies(domain) {
+  const all = await chrome.cookies.getAll({ domain });
   return all.filter((c) => !PRESERVED_COOKIES.has(c.name));
 }
-export async function snapshot() {
-  return (await claudeCookies()).map(toStored);
+export async function snapshot(domain = CLAUDE_HOST) {
+  return (await siteCookies(domain)).map(toStored);
 }
-export async function clear() {
-  const doomed = await claudeCookies();
+export async function clear(domain = CLAUDE_HOST) {
+  const doomed = await siteCookies(domain);
   await Promise.all(
     doomed.map((c) => chrome.cookies.remove({ url: cookieUrl(c), name: c.name, ...c.storeId ? { storeId: c.storeId } : {} }))
   );

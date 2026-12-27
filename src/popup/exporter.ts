@@ -11,9 +11,10 @@ async function encryptText(text, password) {
   const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
   const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(text)));
-  return { app: "cswap", format: 1, encrypted: true, kdf: "PBKDF2-SHA256", iterations, cipher: "AES-256-GCM", salt: b64(salt), iv: b64(iv), data: b64(data) };
+  return { app: "swatcher", format: 1, encrypted: true, kdf: "PBKDF2-SHA256", iterations, cipher: "AES-256-GCM", salt: b64(salt), iv: b64(iv), data: b64(data) };
 }
 export async function exportAll(password, id = null, copy = false) {
+  if (!id) await refreshSites();
   let data: any = await chrome.storage.local.get(null);
   let name = "export";
   if (id) {
@@ -22,17 +23,19 @@ export async function exportAll(password, id = null, copy = false) {
     name = `account-${String(st.accounts[id].label ?? "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || id.slice(0, 8)}`;
     data = { "cas:state": { ...st, accounts: { [id]: st.accounts[id] }, order: [id], activeId: null, resourceMap: {} }, "cas:usage": data["cas:usage"]?.[id] ? { [id]: data["cas:usage"][id] } : {} };
   }
-  const payload = { app: "cswap", format: 1, exportedAt: new Date().toISOString(), data };
+  const payload = { app: "swatcher", format: 1, exportedAt: new Date().toISOString(), data };
   const out = password ? await encryptText(JSON.stringify(payload), password) : payload;
   const text = JSON.stringify(out, null, 2);
   if (copy) return navigator.clipboard.writeText(text);
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `cswap-${name}-${new Date().toISOString().slice(0, 10)}${password ? "-encrypted" : ""}.json`;
+  a.download = `swatcher-${name}-${new Date().toISOString().slice(0, 10)}${password ? "-encrypted" : ""}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1e4);
 }
+
+import { mergeSites, refreshSites } from "./sites";
 
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function decryptText(file, password) {
@@ -43,7 +46,10 @@ async function decryptText(file, password) {
 }
 export async function importAll(file, password) {
   const payload = file.encrypted ? JSON.parse(await decryptText(file, password)) : file;
-  const incoming = payload.app === "cswap" ? payload.data?.["cas:state"] : null;
+  const data = ["swatcher", "cswap"].includes(payload.app) ? payload.data : null;
+  const skipped = await mergeSites(data?.["sw:sites"]);
+  if (skipped.length) sessionStorage.setItem("sw:skipped", String(skipped.length));
+  const incoming = data?.["cas:state"] ?? (data?.["sw:sites"] && { version: 1, accounts: {}, order: [] });
   if (!incoming?.accounts) throw new Error("Not an export file");
   const stored: any = await chrome.storage.local.get(["cas:state", "cas:usage"]);
   const state = stored["cas:state"] ?? { ...incoming, accounts: {}, order: [], activeId: null, resourceMap: {} };

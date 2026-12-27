@@ -1,6 +1,6 @@
-# Cswap
+# Swatcher
 
-Switches between claude.ai accounts. It depends on claude.ai's private DOM and API, which change without notice.
+Switches accounts on claude.ai and other websites. Claude features depend on claude.ai's private DOM and API, which change without notice. Other websites use cookies only (`src/popup/sites.ts`).
 
 ## Commands
 `npm run typecheck`, `npm run build` (dev), `npm run build:prod` (release). Output: `dist/`, load unpacked.
@@ -27,4 +27,4 @@ Dialog colors use claude.ai's `--cds-*` variables, with fallbacks.
 - Never log or commit cookie values.
 
 ## Release
-Same version in `package.json`, `package-lock.json` and `public/manifest.json`. `npm run build:prod`, zip the contents of `dist/` as `cswap-<version>.zip`, tag `v<version>`, GitHub release titled `<version>`.
+Same version in `package.json`, `package-lock.json` and `public/manifest.json`. `npm run build:prod`, zip the contents of `dist/` as `swatcher-<version>.zip`, tag `v<version>`, GitHub release titled `<version>`.

@@ -119,7 +119,7 @@ export function copyChat(root, doc, send) {
       toast(`Copy failed${/^\d+$/.test(e?.message) ? ` (${e.message})` : ""}`);
     }
   };
-  const ICON = '<span aria-hidden="true" style="display:inline-flex;font-size:calc(1.25rem * var(--cds-rem-scale, 1))"><svg width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><mask id="cswap-gap" maskUnits="userSpaceOnUse"><rect width="20" height="20" fill="#fff"/><g stroke="#000" stroke-width="4.5"><circle cx="7.25" cy="7" r="2.75"/><path d="M2.5 16.25a4.75 4.5 0 0 1 9.5 0"/></g></mask><g mask="url(#cswap-gap)"><circle cx="13.5" cy="7" r="2.25"/><path d="M10 16.25a3.75 3.75 0 0 1 7.5 0"/></g><circle cx="7.25" cy="7" r="2.75"/><path d="M2.5 16.25a4.75 4.5 0 0 1 9.5 0"/></svg></span>';
+  const ICON = '<span aria-hidden="true" style="display:inline-flex;font-size:calc(1.25rem * var(--cds-rem-scale, 1))"><svg width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><mask id="swatcher-gap" maskUnits="userSpaceOnUse"><rect width="20" height="20" fill="#fff"/><g stroke="#000" stroke-width="4.5"><circle cx="7.25" cy="7" r="2.75"/><path d="M2.5 16.25a4.75 4.5 0 0 1 9.5 0"/></g></mask><g mask="url(#swatcher-gap)"><circle cx="13.5" cy="7" r="2.25"/><path d="M10 16.25a3.75 3.75 0 0 1 7.5 0"/></g><circle cx="7.25" cy="7" r="2.75"/><path d="M2.5 16.25a4.75 4.5 0 0 1 9.5 0"/></svg></span>';
   const MENU_CSS = ".cm{position:fixed;z-index:2147483647;min-width:160px;padding:4px;box-sizing:border-box;border-radius:12px;background:var(--cds-surface-2,#1f1f1f);color:var(--cds-text-primary,#ededed);border:1px solid var(--cds-border-line,rgba(255,255,255,.12));box-shadow:var(--cds-shadow-popover,0 8px 24px rgba(0,0,0,.32));font:430 14px/20px var(--cds-font-sans,system-ui),system-ui,sans-serif}.cm button{display:flex;width:100%;align-items:center;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}.cm button:hover,.cm button:focus-visible{background:var(--cds-fill-ghost-hover,rgba(255,255,255,.07));outline:0}";
   let btn = null;
   let menu = null;
@@ -298,13 +298,13 @@ export function copyChat(root, doc, send) {
   const mount = () => {
     const files = doc.querySelector('[data-testid="wiggle-controls-actions-toggle"]');
     const anchor = files || doc.querySelector('[data-testid="wiggle-controls-actions-share"]') || doc.querySelector('[data-action="incognito"]') || doc.querySelector('[data-testid="customize-page"] header button[aria-label="More options"]');
-    if (!anchor || doc.querySelector("[data-cswap-copy]")) return;
+    if (!anchor || doc.querySelector("[data-swatcher-copy]")) return;
     const b = (files || doc.querySelector('[data-testid="side-panel-toggle"]') || anchor).cloneNode(false);
     for (const a of ["id", "href", "data-testid", "aria-pressed", "data-state", "aria-expanded"]) b.removeAttribute(a);
-    b.setAttribute("data-cswap-copy", "1");
-    b.setAttribute("data-action", "cswap-menu");
-    b.setAttribute("data-tip", "Cswap");
-    b.setAttribute("aria-label", "Cswap");
+    b.setAttribute("data-swatcher-copy", "1");
+    b.setAttribute("data-action", "swatcher-menu");
+    b.setAttribute("data-tip", "Swatcher");
+    b.setAttribute("aria-label", "Swatcher");
     b.setAttribute("aria-haspopup", "menu");
     b.setAttribute("aria-expanded", "false");
     b.innerHTML = ICON;
@@ -349,14 +349,14 @@ export function copyChat(root, doc, send) {
       b.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.7;cursor:pointer";
       b.innerHTML = MSG_ICON;
     }
-    b.setAttribute("data-cswap-msg", "1");
+    b.setAttribute("data-swatcher-msg", "1");
     return b;
   };
   const mountMsg = () => {
     for (const bar of doc.querySelectorAll('[data-testid="message-actions"],[data-testid="user-message-actions"]')) {
       const src = bar.querySelector('[data-testid="action-bar-copy"]');
       if (!src) continue;
-      if (!bar.querySelector("[data-cswap-msg]")) {
+      if (!bar.querySelector("[data-swatcher-msg]")) {
         const b = copyBtn();
         wire(b, bar.closest("article"));
         src.after(b);
@@ -365,12 +365,12 @@ export function copyChat(root, doc, send) {
     }
     for (const w of doc.querySelectorAll('article [data-testid="message-warning"]')) {
       const art = w.closest("article");
-      if (art.querySelector('[data-testid$="message-actions"],[data-cswap-msg]')) continue;
+      if (art.querySelector('[data-testid$="message-actions"],[data-swatcher-msg]')) continue;
       const b = copyBtn();
-      b.removeAttribute("data-cswap-msg");
+      b.removeAttribute("data-swatcher-msg");
       wire(b, art);
       const row = doc.createElement("div");
-      row.setAttribute("data-cswap-msg", "1");
+      row.setAttribute("data-swatcher-msg", "1");
       row.style.cssText = "display:flex;padding:4px 0";
       row.append(b);
       w.before(row);

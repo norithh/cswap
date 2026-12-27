@@ -1,5 +1,8 @@
 import { render } from './view';
+import { findIcon } from './icons';
+import { installScrollbar } from './scrollbar';
 import { exportAll, importAll } from './exporter';
+import { CLAUDE, addSite, allow, loadSites, newLogin, parseDomain, removeSite, saveLogin, saveSites, switchLogin } from './sites';
 
 function applyPrefs(doc, s) {
   const html = doc.documentElement;
@@ -9,7 +12,7 @@ function applyPrefs(doc, s) {
 export function mount(root, send, initial, now = Date.now) {
   let state = initial;
   let failure = null;
-  const view = { screen: "list", confirmRemoveId: null, editId: null, menuId: null, notes: "", notesOpen: false, exportOpen: false, exportId: null, importOpen: false, importTab: "upload", importText: "", importFile: null, pass: "", pass2: "", exportMsg: "", toast: "", mcp: "", mcpName: "", prompt: "", mcpOpen: false, promptOpen: false };
+  const view = { screen: "list", confirmRemoveId: null, editId: null, menuId: null, notes: "", notesOpen: false, exportOpen: false, exportId: null, importOpen: false, importTab: "upload", importText: "", importFile: null, pass: "", pass2: "", exportMsg: "", toast: "", mcp: "", mcpName: "", prompt: "", mcpOpen: false, promptOpen: false, sites: { selected: CLAUDE, list: [] }, siteDialog: null, siteError: "", icons: {} };
   let toastTimer = 0;
   root.addEventListener("input", (e) => {
     if (e.target.id === "mcp-name") view.mcpName = e.target.value;
@@ -51,7 +54,33 @@ export function mount(root, send, initial, now = Date.now) {
       draw();
     }
   };
+  const skipped = sessionStorage.getItem("sw:skipped");
+  if (skipped) {
+    sessionStorage.removeItem("sw:skipped");
+    setTimeout(() => toast(`Skipped ${skipped} website${skipped === "1" ? "" : "s"} that overlap or are invalid`), 300);
+  }
+  if (globalThis.chrome?.storage) void loadSites().then((sites) => {
+    view.sites = sites;
+    draw();
+  });
+  const siteRun = async (domain, fn) => {
+    try {
+      failure = null;
+      if (domain !== CLAUDE && !(await allow(domain))) throw new Error(`Permission for ${domain} was not granted`);
+      const data = await loadSites();
+      await fn(data, data.list.find((s) => s.domain === data.selected));
+      view.sites = await loadSites();
+      view.siteDialog = view.editId = null;
+      view.siteError = "";
+    } catch (e) {
+      view.siteError = e.message;
+      if (!view.siteDialog) failure = e.message;
+    }
+    draw();
+  };
   const closeDialogs = () => {
+    view.siteDialog = null;
+    view.siteError = "";
     if (view.promptOpen || view.mcpOpen) void chrome.storage.local.get(["cas:mcp", "cas:mcpName", "cas:prompt"]).then((got: any) => {
       view.prompt = got["cas:prompt"] ?? "";
       view.mcp = got["cas:mcp"] ?? "";
@@ -88,7 +117,18 @@ export function mount(root, send, initial, now = Date.now) {
       `[data-action="${q(action)}"]`
     );
   };
+  const loadIcons = () => {
+    for (const domain of [CLAUDE, ...view.sites.list.map((s) => s.domain)]) {
+      if (domain in view.icons) continue;
+      view.icons[domain] = undefined;
+      void findIcon(domain).then((src) => {
+        view.icons[domain] = src;
+        draw();
+      }, () => {});
+    }
+  };
   const draw = () => {
+    loadIcons();
     applyPrefs(doc, state);
     const html = render(state, view, now(), failure);
     if (html === lastHtml) return;
@@ -145,7 +185,67 @@ export function mount(root, send, initial, now = Date.now) {
       view.confirmRemoveId = null;
       draw();
     }
+    const value = (input) => root.querySelector(input)?.value.trim() ?? "";
+    const selected = view.sites.selected;
     switch (el.dataset.action) {
+      case "siteSelect":
+        failure = null;
+        view.editId = null;
+        void siteRun(CLAUDE, async (data) => {
+          data.selected = id;
+          await saveSites(data);
+        });
+        break;
+      case "siteDialog":
+        view.siteDialog = el.dataset.value;
+        view.editId = id || null;
+        view.siteError = "";
+        draw();
+        root.querySelector(".dialog input")?.focus();
+        break;
+      case "siteAdd":
+        try {
+          const domain = parseDomain(value("#site-url"));
+          const name = value("#site-name");
+          void siteRun(domain, (data) => addSite(data, domain, name));
+        } catch (e) {
+          view.siteError = e.message;
+          draw();
+        }
+        break;
+      case "siteSave": {
+        const name = value("#acc-name");
+        let saved;
+        void siteRun(selected, async (data, site) => {
+          saved = await saveLogin(data, site, name);
+        }).then(() => {
+          if (name || !saved) return;
+          view.siteDialog = "renameAccount";
+          view.editId = saved;
+          draw();
+          root.querySelector("#acc-name")?.select();
+        });
+        break;
+      }
+      case "siteFresh":
+        void siteRun(selected, newLogin);
+        break;
+      case "siteSwitch":
+        failure = null;
+        void siteRun(selected, async (data, site) => {
+          if (site.activeId !== id) await switchLogin(data, site, id);
+        });
+        break;
+      case "siteAccountSave": {
+        const name = value("#acc-name");
+        const editId = view.editId;
+        void siteRun(CLAUDE, async (data, site) => {
+          const account = site.accounts.find((a) => a.id === editId);
+          if (name) account.label = name;
+          await saveSites(data);
+        });
+        break;
+      }
       case "switch":
         fire({ type: "switch", accountId: id });
         break;
@@ -186,6 +286,7 @@ export function mount(root, send, initial, now = Date.now) {
         break;
       case "importAdd":
         view.screen = "list";
+        view.siteDialog = null;
       case "import":
         view.importOpen = true;
         view.importTab = "upload";
@@ -314,7 +415,13 @@ export function mount(root, send, initial, now = Date.now) {
         if (view.confirmRemoveId === id) {
           view.confirmRemoveId = null;
           view.menuId = null;
-          fire({ type: "account:remove", accountId: id });
+          if (id.startsWith("@site:")) void siteRun(CLAUDE, (data) => removeSite(data, id.slice(6)));
+          else if (selected === CLAUDE) fire({ type: "account:remove", accountId: id });
+          else void siteRun(CLAUDE, async (data, site) => {
+            site.accounts = site.accounts.filter((a) => a.id !== id);
+            if (site.activeId === id) site.activeId = null;
+            await saveSites(data);
+          });
         } else {
           view.confirmRemoveId = id;
           draw();
@@ -354,6 +461,7 @@ export function mount(root, send, initial, now = Date.now) {
     clearTimeout(notesTimer);
     notesTimer = setTimeout(saveNotes, 300);
   });
+  installScrollbar(doc);
   root.addEventListener("dragover", (e) => {
     const z = e.target.closest?.(".drop");
     if (!z) return;
@@ -382,8 +490,12 @@ export function mount(root, send, initial, now = Date.now) {
       root.querySelector("[data-action=importRun]")?.click();
       return;
     }
+    if (e.key === "Enter" && view.siteDialog && e.target?.tagName === "INPUT") {
+      root.querySelector(view.siteDialog === "account" ? "[data-action=siteSave]" : ".dialog .primary")?.click();
+      return;
+    }
     if (e.key !== "Escape") return;
-    if (view.editId !== null || view.menuId !== null || view.exportOpen || view.importOpen || view.importFile || view.mcpOpen || view.promptOpen) {
+    if (view.editId !== null || view.menuId !== null || view.exportOpen || view.importOpen || view.importFile || view.mcpOpen || view.promptOpen || view.siteDialog) {
       closeDialogs();
       view.editId = null;
       view.menuId = null;

@@ -1,9 +1,9 @@
 import { onDomChange } from "./domWatch";
-var MARK = "data-cswap";
+var MARK = "data-swatcher";
 var LOG_OUT = '[data-testid="user-menu-logout"]';
 var SUBMENU_ROW = '[role="menuitem"][aria-haspopup="menu"]';
 var SVG = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-var LOGO_ICON = `<svg width="20" height="20" viewBox="0 0 128 128" aria-hidden="true"><defs><mask id="cswap-m"><rect width="128" height="128" fill="#fff"/><circle cx="45" cy="48" r="16" fill="#000" stroke="#000" stroke-width="9.25"/><path d="M18 96 A27 24.25 0 0 1 72 96 Z" fill="#000" stroke="#000" stroke-width="9.25" stroke-linejoin="round"/></mask></defs><g mask="url(#cswap-m)" fill="none" stroke="currentColor" stroke-width="6.25"><circle cx="83.25" cy="48" r="13.75"/><path d="M59.25 94 A24 22 0 0 1 107.25 94 Z" stroke-linejoin="round"/></g><circle cx="45" cy="48" r="16" fill="currentColor"/><path d="M18 96 A27 24.25 0 0 1 72 96 Z" fill="currentColor"/></svg>`;
+var LOGO_ICON = `<svg width="20" height="20" viewBox="0 0 128 128" aria-hidden="true"><defs><mask id="swatcher-m"><rect width="128" height="128" fill="#fff"/><circle cx="45" cy="48" r="16" fill="#000" stroke="#000" stroke-width="9.25"/><path d="M18 96 A27 24.25 0 0 1 72 96 Z" fill="#000" stroke="#000" stroke-width="9.25" stroke-linejoin="round"/></mask></defs><g mask="url(#swatcher-m)" fill="none" stroke="currentColor" stroke-width="6.25"><circle cx="83.25" cy="48" r="13.75"/><path d="M59.25 94 A24 22 0 0 1 107.25 94 Z" stroke-linejoin="round"/></g><circle cx="45" cy="48" r="16" fill="currentColor"/><path d="M18 96 A27 24.25 0 0 1 72 96 Z" fill="currentColor"/></svg>`;
 var CHECK_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" ${SVG}><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>`;
 
 export function createMenuSection(doc, send) {
@@ -12,7 +12,7 @@ export function createMenuSection(doc, send) {
   let flyout = null;
   let trigger = null;
   let hideTimer = 0;
-  const run = (req) => void Promise.resolve(send(req)).catch(() => console.warn("Cswap request failed"));
+  const run = (req) => void Promise.resolve(send(req)).catch(() => console.warn("Swatcher request failed"));
   const svg = (html) => {
     const s = doc.createElement("span");
     s.style.cssText = "flex:none;display:inline-flex;align-items:center;justify-content:center";

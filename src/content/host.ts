@@ -1,6 +1,6 @@
 import { CONTENT_CSS } from './styles';
 
-export var HOST_ID = "cswap-root";
+export var HOST_ID = "swatcher-root";
 var roots = new WeakMap();
 export function ensureHost(doc) {
   const existing = doc.getElementById(HOST_ID);
